@@ -32,13 +32,26 @@ bootstrap: ## Create MinIO buckets, Iceberg namespaces, and register tables
 	$(COMPOSE) run --rm bootstrap
 
 .PHONY: seed
-seed: ## Copy example CSVs into MinIO landing bucket
-	$(COMPOSE) run --rm bootstrap python -m data_platform.cli seed
+seed: ## Copy example CSVs into MinIO landing bucket (via mc, no python deps)
+	$(COMPOSE) run --rm bootstrap bash -c '\
+		apt-get update -qq && apt-get install -y -qq curl >/dev/null 2>&1; \
+		curl -sSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc; \
+		chmod +x /usr/local/bin/mc; \
+		mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; \
+		mc cp --recursive /opt/app/datasets/source_crm/ "local/$$LANDING_BUCKET/source_crm/" 2>/dev/null || true; \
+		mc cp --recursive /opt/app/datasets/source_erp/ "local/$$LANDING_BUCKET/source_erp/" 2>/dev/null || true; \
+		mc ls --recursive "local/$$LANDING_BUCKET/" \
+	'
+
+.PHONY: spark-deps
+spark-deps: ## Install Python deps inside spark-master (idempotent, ~3s first time)
+	$(COMPOSE) exec spark-master pip install -q \
+		click pydantic pydantic-settings pyyaml structlog boto3
 
 .PHONY: run
-run: ## Run any job: make run JOB=silver.dim_customer_erp
+run: spark-deps ## Run any job: make run JOB=silver.dim_customer_erp
 	@test -n "$(JOB)" || (echo "usage: make run JOB=<layer>.<name>" && exit 1)
-	$(COMPOSE) exec spark-master spark-submit \
+	$(COMPOSE) exec -e PYTHONPATH=/opt/app/src spark-master /opt/spark/bin/spark-submit \
 		--master spark://spark-master:7077 \
 		/opt/app/src/data_platform/cli.py run $(JOB)
 

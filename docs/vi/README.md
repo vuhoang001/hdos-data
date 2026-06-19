@@ -8,6 +8,7 @@
 4. **[03-workflows.md](03-workflows.md)** — Quy trình hằng ngày: thêm dataset mới, sửa schema, query, backfill.
 5. **[04-troubleshooting.md](04-troubleshooting.md)** — Lỗi thường gặp + cách debug từng service.
 6. **[05-erp-pipeline-walkthrough.md](05-erp-pipeline-walkthrough.md)** — Case study chi tiết: pipeline `cust_az12` → `silver.dim_customer_erp` (10 file, giải nghĩa từng cái, template để clone pipeline mới).
+7. **[06-code-explained.md](06-code-explained.md)** — Giải nghĩa source code từ trên xuống: từng config, từng tham số, từng dòng code. Dày + đầy đủ. Đọc khi cần hiểu "cái dòng này làm gì".
 
 ## Đọc thêm (tiếng Anh)
 

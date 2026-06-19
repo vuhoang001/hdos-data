@@ -13,6 +13,10 @@ x-airflow-common: &airflow-common
     AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://postgres:postgres@postgres-airflow:5432/airflow
     AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/0
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    # Tắt safe-mode: mặc định Airflow chỉ scan file chứa CẢ "airflow" lẫn "dag" (lowercase).
+    # DAG dùng factory không có chữ "airflow" trong source -> bị skip im lặng.
+    # Tắt cái này = Airflow scan mọi .py trong dags_folder. OK cho dev/internal repo.
+    AIRFLOW__CORE__DAG_DISCOVERY_SAFE_MODE: "False"
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
     _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-apache-spark==4.8.0 apache-airflow-providers-amazon==8.25.0"
@@ -67,10 +71,12 @@ services:
     networks: [lakehouse]
 
   # ---------- Iceberg REST catalog (Lakekeeper) ----------
+  # Pin version cụ thể — `latest-main` không stable, env vars + binary path
+  # thay đổi giữa các build.
   lakekeeper:
-    image: quay.io/lakekeeper/catalog:latest-main
+    image: &lakekeeper_image quay.io/lakekeeper/catalog:v0.6.0
     container_name: lakekeeper
-    environment:
+    environment: &lakekeeper_env
       LAKEKEEPER__PG_DATABASE_URL_READ: postgres://postgres:postgres@postgres-catalog:5432/lakekeeper
       LAKEKEEPER__PG_DATABASE_URL_WRITE: postgres://postgres:postgres@postgres-catalog:5432/lakekeeper
       LAKEKEEPER__PG_ENCRYPTION_KEY: dev-encryption-key-change-in-prod
@@ -81,20 +87,18 @@ services:
     depends_on:
       postgres-catalog:
         condition: service_healthy
+      lakekeeper-migrate:
+        condition: service_completed_successfully   # đợi schema sẵn sàng
     command: ["serve"]
-    healthcheck:
-      test: ["CMD", "/home/nonroot/lakekeeper", "healthcheck"]
-      interval: 5s
-      retries: 20
+    # Không có healthcheck: image Lakekeeper v0.6.0 dùng chainguard minimal, không có
+    # sh/wget/curl để chạy HTTP probe. Downstream (Trino, bootstrap) dùng service_started
+    # — bootstrap script tự retry nên race condition không sao.
     networks: [lakehouse]
 
   lakekeeper-migrate:
-    image: quay.io/lakekeeper/catalog:latest-main
+    image: *lakekeeper_image
     container_name: lakekeeper-migrate
-    environment:
-      LAKEKEEPER__PG_DATABASE_URL_READ: postgres://postgres:postgres@postgres-catalog:5432/lakekeeper
-      LAKEKEEPER__PG_DATABASE_URL_WRITE: postgres://postgres:postgres@postgres-catalog:5432/lakekeeper
-      LAKEKEEPER__PG_ENCRYPTION_KEY: dev-encryption-key-change-in-prod
+    environment: *lakekeeper_env
     depends_on:
       postgres-catalog:
         condition: service_healthy
@@ -102,32 +106,46 @@ services:
     restart: on-failure
     networks: [lakehouse]
 
-  # ---------- Compute: Spark ----------
+  # ---------- Compute: Spark (official apache/spark image) ----------
+  # apache/spark khác bitnami:
+  #   - không có SPARK_MODE env auto-start; phải invoke spark-class trực tiếp.
+  #   - chạy user `spark` (uid 185) — set HOME=/tmp để ivy cache ghi được.
+  #   - config path: /opt/spark/conf. Mount từng file để giữ log4j2.properties mặc định.
   spark-master:
-    image: bitnami/spark:3.5.2
+    image: apache/spark:3.5.2-scala2.12-java17-python3-ubuntu
     container_name: spark-master
+    user: root
     environment:
-      SPARK_MODE: master
-      SPARK_RPC_AUTHENTICATION_ENABLED: "no"
-      SPARK_RPC_ENCRYPTION_ENABLED: "no"
+      SPARK_NO_DAEMONIZE: "true"
+      HOME: /tmp
+    command: >
+      /opt/spark/bin/spark-class
+      org.apache.spark.deploy.master.Master
+      --host spark-master --port 7077 --webui-port 8080
     ports:
       - "8083:8080"  # Spark master UI
       - "7077:7077"
     volumes:
       - ../../:/opt/app
-      - ./init/spark/conf:/opt/bitnami/spark/conf/extra
+      - ./init/spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - spark-ivy:/tmp/.ivy2
     networks: [lakehouse]
 
   spark-worker:
-    image: bitnami/spark:3.5.2
+    image: apache/spark:3.5.2-scala2.12-java17-python3-ubuntu
+    user: root
     environment:
-      SPARK_MODE: worker
-      SPARK_MASTER_URL: spark://spark-master:7077
-      SPARK_WORKER_MEMORY: 2G
-      SPARK_WORKER_CORES: 2
+      SPARK_NO_DAEMONIZE: "true"
+      HOME: /tmp
+    command: >
+      /opt/spark/bin/spark-class
+      org.apache.spark.deploy.worker.Worker
+      --cores 2 --memory 2G --webui-port 8081
+      spark://spark-master:7077
     volumes:
       - ../../:/opt/app
-      - ./init/spark/conf:/opt/bitnami/spark/conf/extra
+      - ./init/spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - spark-ivy:/tmp/.ivy2
     depends_on: [spark-master]
     deploy:
       replicas: 2
@@ -143,7 +161,7 @@ services:
       - ./init/trino/etc:/etc/trino
     depends_on:
       lakekeeper:
-        condition: service_healthy
+        condition: service_started
     networks: [lakehouse]
 
   # ---------- Airflow ----------
@@ -233,7 +251,7 @@ services:
       minio:
         condition: service_healthy
       lakekeeper:
-        condition: service_healthy
+        condition: service_started
     networks: [lakehouse]
 
 volumes:
@@ -241,6 +259,7 @@ volumes:
   postgres-catalog-data:
   postgres-airflow-data:
   airflow-logs:
+  spark-ivy:           # cache Iceberg jars Spark tự download — tránh re-download mỗi lần restart
 
 networks:
   lakehouse:

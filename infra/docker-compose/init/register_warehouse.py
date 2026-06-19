@@ -1,4 +1,8 @@
-"""Register a Lakekeeper warehouse pointing at the MinIO bucket."""
+"""Register a Lakekeeper warehouse pointing at the MinIO bucket.
+
+Lakekeeper v0.6 requires `POST /management/v1/bootstrap` to create the
+default project before any warehouse can be created.
+"""
 
 from __future__ import annotations
 
@@ -10,9 +14,24 @@ CATALOG_URL = os.environ["CATALOG_URL"].rsplit("/catalog", 1)[0]
 WAREHOUSE = os.environ["CATALOG_WAREHOUSE"]
 BUCKET = os.environ["LAKEHOUSE_BUCKET"]
 
+# 1. Bootstrap server (idempotent: 409 nếu đã bootstrap).
+bootstrap_resp = requests.post(
+    f"{CATALOG_URL}/management/v1/bootstrap",
+    json={"accept-terms-of-use": True},
+    timeout=30,
+)
+if bootstrap_resp.status_code in (200, 201, 204):
+    print("[bootstrap-server] OK")
+elif bootstrap_resp.status_code in (400, 409):
+    print(f"[bootstrap-server] already done ({bootstrap_resp.status_code})")
+else:
+    raise SystemExit(
+        f"[bootstrap-server] failed: {bootstrap_resp.status_code} {bootstrap_resp.text}"
+    )
+
+# 2. Register warehouse.
 payload = {
     "warehouse-name": WAREHOUSE,
-    "project-id": "00000000-0000-0000-0000-000000000000",
     "storage-profile": {
         "type": "s3",
         "bucket": BUCKET,

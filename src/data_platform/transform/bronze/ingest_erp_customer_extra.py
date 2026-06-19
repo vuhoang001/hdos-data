@@ -24,7 +24,9 @@ def run() -> None:
     raw = read_landing_csv(spark, SOURCE_KEY)
     enriched = raw.withColumn("_ingest_ts", F.current_timestamp())
 
-    enriched.writeTo(TARGET).append()
+    # V1 API: tự tạo table nếu chưa có, append nếu đã có. writeTo(...).append() yêu cầu
+    # table phải tồn tại sẵn — không hợp với pattern create-on-first-write của bronze.
+    enriched.write.format("iceberg").mode("append").saveAsTable(TARGET)
     log.info("ingest.done", rows=enriched.count())
 
 

@@ -7,6 +7,19 @@ echo "[bootstrap] installing curl + python deps..."
 apt-get update -qq && apt-get install -y -qq curl jq >/dev/null
 pip install --quiet pyyaml requests
 
+# Wait for Lakekeeper to actually accept requests (compose only checks `started`,
+# not `healthy`, because the image lacks a shell for HTTP probes).
+echo "[bootstrap] waiting for Lakekeeper..."
+for i in $(seq 1 60); do
+  if curl -fsS "${CATALOG_URL%/catalog}/health" >/dev/null 2>&1 \
+     || curl -fsS "${CATALOG_URL}/v1/config" >/dev/null 2>&1; then
+    echo "[bootstrap] Lakekeeper is up."
+    break
+  fi
+  echo "[bootstrap]   ...not ready yet (attempt $i/60)"
+  sleep 2
+done
+
 # 1. MinIO buckets
 echo "[bootstrap] creating MinIO buckets..."
 curl -sSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc

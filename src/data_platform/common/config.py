@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class Settings(BaseSettings):  # type: ignore[misc]   # pydantic-settings không có type stub đủ chi tiết cho strict mypy
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     minio_endpoint: str = "http://minio:9000"

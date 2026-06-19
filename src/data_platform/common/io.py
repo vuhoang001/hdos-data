@@ -17,6 +17,13 @@ def read_landing_csv(spark: SparkSession, key: str, *, header: bool = True) -> D
     return spark.read.option("header", str(header).lower()).option("inferSchema", "false").csv(path)
 
 
+def _table_exists(spark: SparkSession, fqn: str) -> bool:
+    """`lakehouse.silver.dim_x` -> True/False without throwing."""
+    catalog, schema, table = fqn.split(".")
+    # PySpark không ship type stubs -> tableExists() trả Any -> ép kiểu bool cho mypy strict.
+    return bool(spark.catalog.tableExists(f"{catalog}.{schema}.{table}"))
+
+
 def merge_into_iceberg(
     spark: SparkSession,
     *,
@@ -25,7 +32,16 @@ def merge_into_iceberg(
     keys: list[str],
     update_cols: list[str],
 ) -> None:
-    """Idempotent upsert into an Iceberg table via MERGE INTO."""
+    """Idempotent upsert into an Iceberg table via MERGE INTO.
+
+    First run: target table chưa tồn tại -> ghi source làm bản init (saveAsTable).
+    Lần sau: MERGE theo keys.
+    """
+    if not _table_exists(spark, target):
+        # Lần đầu — tạo table với schema khớp source.
+        source.write.format("iceberg").mode("overwrite").saveAsTable(target)
+        return
+
     source.createOrReplaceTempView("_source")
     on_clause = " AND ".join(f"t.{k} = s.{k}" for k in keys)
     set_clause = ", ".join(f"{c} = s.{c}" for c in update_cols)

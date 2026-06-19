@@ -5,8 +5,11 @@ no business cleaning. All transformations belong in silver.
 """
 
 from __future__ import annotations
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
+
 from pyspark.sql import functions as F
+
 from data_platform.common.io import read_landing_csv
 from data_platform.common.logging import get_logger
 from data_platform.common.spark import build_spark
@@ -22,9 +25,9 @@ def run() -> None:
     log.info("ingest.start", target=TARGET, source=SOURCE_KEY)
 
     raw = read_landing_csv(spark, SOURCE_KEY)
-    enriched = raw.withColumn("_ingest_ts", F.lit(datetime.now(timezone.utc)))
+    enriched = raw.withColumn("_ingest_ts", F.lit(datetime.now(UTC)))
 
-    enriched.writeTo(TARGET).append()
+    enriched.write.format("iceberg").mode("append").saveAsTable(TARGET)
     log.info("ingest.done", rows=enriched.count())
 
 

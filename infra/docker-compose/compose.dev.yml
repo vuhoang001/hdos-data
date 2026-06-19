@@ -3,9 +3,12 @@ services:
   spark-worker:
     deploy:
       replicas: 1
-    environment:
-      SPARK_WORKER_MEMORY: 1G
-      SPARK_WORKER_CORES: 1
+    # Worker dev nhỏ hơn: 1 core / 1G RAM. Override command để pass đúng flag.
+    command: >
+      /opt/spark/bin/spark-class
+      org.apache.spark.deploy.worker.Worker
+      --cores 1 --memory 1G --webui-port 8081
+      spark://spark-master:7077
 
   airflow-webserver:
     environment:
