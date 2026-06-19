@@ -1,0 +1,8 @@
+# Soda Core connection. Replace `host` with `trino` when running inside docker.
+data_source lakehouse:
+  type: trino
+  host: localhost
+  port: 8082
+  username: soda
+  catalog: iceberg
+  schema: silver

@@ -1,0 +1,16 @@
+namespaces:
+  - name: bronze
+    properties:
+      owner: data-platform
+      layer: bronze
+      description: Raw, append-only landing of source data.
+  - name: silver
+    properties:
+      owner: data-platform
+      layer: silver
+      description: Cleaned, conformed, business-typed tables.
+  - name: gold
+    properties:
+      owner: data-platform
+      layer: gold
+      description: Business marts. Star schema. Source of truth for BI.

@@ -1,0 +1,12 @@
+# Local dev overrides: code reload, smaller worker count, fewer services.
+services:
+  spark-worker:
+    deploy:
+      replicas: 1
+    environment:
+      SPARK_WORKER_MEMORY: 1G
+      SPARK_WORKER_CORES: 1
+
+  airflow-webserver:
+    environment:
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"

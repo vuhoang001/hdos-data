@@ -1,0 +1,22 @@
+name: gold.fct_sales
+description: Sales fact at order-line grain. Built by dbt from silver.
+owner: analytics-eng
+sla:
+  freshness: 24h
+schema:
+  - { name: order_id,       type: string,    required: true }
+  - { name: order_line_id,  type: string,    required: true }
+  - { name: cid,            type: string,    required: true }   # FK -> silver.dim_customer
+  - { name: product_id,     type: string,    required: true }
+  - { name: order_date,     type: date,      required: true }
+  - { name: quantity,       type: int,       required: true }
+  - { name: net_amount,     type: decimal(18,2), required: true }
+partition_spec:
+  - { field: order_date, transform: month }
+sort_order:
+  - { field: order_date, direction: asc }
+  - { field: cid,        direction: asc }
+table_properties:
+  write.format.default: parquet
+  write.parquet.compression-codec: zstd
+  format-version: "2"

@@ -1,0 +1,13 @@
+# Use with: dbt build --profiles-dir .
+lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: spark
+      method: thrift
+      host: spark-master
+      port: 10000
+      schema: gold
+      threads: 4
+      connect_retries: 5
+      connect_timeout: 60

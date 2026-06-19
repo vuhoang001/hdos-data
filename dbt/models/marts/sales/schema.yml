@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: fct_sales
+    description: Sales fact at order-line grain.
+    columns:
+      - name: order_id
+        tests: [not_null]
+      - name: order_line_id
+        tests: [not_null]
+      - name: cid
+        description: FK to silver.dim_customer.
+        tests:
+          - not_null
+          - relationships:
+              to: source('silver', 'dim_customer')
+              field: cid
+      - name: net_amount
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0

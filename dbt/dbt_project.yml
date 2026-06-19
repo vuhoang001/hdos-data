@@ -1,0 +1,32 @@
+name: data_platform
+version: 0.1.0
+config-version: 2
+profile: lakehouse
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+models:
+  data_platform:
+    staging:
+      +schema: silver       # dbt-silver views over Spark silver tables
+      +materialized: view
+      +tags: ["silver"]
+    intermediate:
+      +schema: silver_int
+      +materialized: ephemeral
+    marts:
+      +schema: gold
+      +materialized: incremental
+      +incremental_strategy: merge
+      +file_format: iceberg
+      +tags: ["gold"]
+
+vars:
+  start_date: "2024-01-01"

@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: silver
+    schema: silver
+    tables:
+      - name: dim_customer
+        description: Conformed customer dimension built by Spark.
+        columns:
+          - name: cid
+            description: Customer id (no dashes).
+            tests: [unique, not_null]
+          - name: gender
+            tests:
+              - accepted_values:
+                  values: ["Female", "Male", "<unknown>"]

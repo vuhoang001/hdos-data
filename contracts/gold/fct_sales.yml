@@ -1,0 +1,9 @@
+checks for gold.fct_sales:
+  - row_count > 0
+  - duplicate_count(order_id, order_line_id) = 0
+  - missing_count(cid) = 0
+  - values in (cid) must exist in silver.dim_customer (cid):
+      name: every sale links to a known customer
+  - invalid_count(net_amount) = 0:
+      name: net_amount is non-negative
+      valid min: 0

@@ -1,0 +1,12 @@
+checks for silver.dim_customer:
+  - row_count > 0:
+      name: dim_customer has data
+  - duplicate_count(cid) = 0:
+      name: cid is unique
+  - missing_count(cid) = 0:
+      name: cid is never null
+  - invalid_count(gender) = 0:
+      name: gender is one of allowed values
+      valid values: [Female, Male, "<unknown>"]
+  - missing_count(country) = 0:
+      name: country always set (use "<unknown>" if missing)

@@ -1,0 +1,20 @@
+name: silver.dim_customer
+description: Cleaned and conformed customer dimension. Upserted via MERGE on cid.
+owner: data-platform
+sla:
+  freshness: 24h
+schema:
+  - { name: cid,             type: string,    required: true }
+  - { name: first_name,      type: string,    required: false }
+  - { name: last_name,       type: string,    required: false }
+  - { name: gender,          type: string,    required: true }   # Female | Male | <unknown>
+  - { name: country,         type: string,    required: true }
+  - { name: _dwh_update_ts,  type: timestamp, required: true }
+partition_spec: []   # small dim, no partitioning
+sort_order:
+  - { field: cid, direction: asc }
+table_properties:
+  write.format.default: parquet
+  write.parquet.compression-codec: zstd
+  format-version: "2"
+  write.merge.mode: copy-on-write
