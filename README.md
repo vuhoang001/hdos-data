@@ -26,6 +26,9 @@ sources ──► bronze (raw)  ──► silver (cleaned)  ──► gold (mart
 
 See [docs/architecture.md](docs/architecture.md) for diagrams and rationale.
 
+> 🇻🇳 **Tài liệu tiếng Việt** — đọc theo thứ tự nếu bạn mới bắt đầu:
+> [00 Khái niệm](docs/vi/00-concepts.md) → [01 Cấu trúc thư mục](docs/vi/01-folder-guide.md) → [02 Bắt đầu](docs/vi/02-getting-started.md) → [03 Workflows](docs/vi/03-workflows.md) → [04 Troubleshooting](docs/vi/04-troubleshooting.md). Hoặc xem [index](docs/vi/README.md).
+
 ## Quickstart (local)
 
 ```bash
