@@ -35,17 +35,38 @@ bootstrap: ## Create MinIO buckets, Iceberg namespaces, and register tables
 seed: ## Copy example CSVs into MinIO landing bucket
 	$(COMPOSE) run --rm bootstrap python -m data_platform.cli seed
 
-.PHONY: run-bronze
-run-bronze: ## Run bronze ingest example
+.PHONY: run
+run: ## Run any job: make run JOB=silver.dim_customer_erp
+	@test -n "$(JOB)" || (echo "usage: make run JOB=<layer>.<name>" && exit 1)
 	$(COMPOSE) exec spark-master spark-submit \
 		--master spark://spark-master:7077 \
-		/opt/app/src/data_platform/cli.py run bronze.ingest_crm_customer
+		/opt/app/src/data_platform/cli.py run $(JOB)
+
+.PHONY: run-bronze
+run-bronze: ## Run bronze.ingest_crm_customer
+	$(MAKE) run JOB=bronze.ingest_crm_customer
 
 .PHONY: run-silver
-run-silver: ## Run silver transform example
-	$(COMPOSE) exec spark-master spark-submit \
-		--master spark://spark-master:7077 \
-		/opt/app/src/data_platform/cli.py run silver.dim_customer
+run-silver: ## Run silver.dim_customer
+	$(MAKE) run JOB=silver.dim_customer
+
+.PHONY: run-erp-bronze
+run-erp-bronze: ## Run bronze.ingest_erp_customer_extra
+	$(MAKE) run JOB=bronze.ingest_erp_customer_extra
+
+.PHONY: run-erp-silver
+run-erp-silver: ## Run silver.dim_customer_erp
+	$(MAKE) run JOB=silver.dim_customer_erp
+
+.PHONY: trino
+trino: ## Open Trino CLI
+	$(COMPOSE) exec trino trino --server localhost:8080 --catalog iceberg
+
+.PHONY: airflow-connection
+airflow-connection: ## Register spark_default connection in Airflow (run once after `make up`)
+	$(COMPOSE) exec airflow-webserver airflow connections add spark_default \
+		--conn-type spark --conn-host spark://spark-master --conn-port 7077 \
+		--conn-extra '{"deploy-mode": "client"}' || true
 
 .PHONY: test
 test: ## Run unit tests

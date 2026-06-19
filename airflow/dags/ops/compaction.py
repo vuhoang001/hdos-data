@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from airflow import DAG
-from airflow.providers.apache.spark.operators.spark_submit import SparkSubmitOperator
+import airflow.providers.apache.spark.operators.spark_submit
 
 TABLES = [
     "lakehouse.bronze.crm_customer",
@@ -27,7 +27,7 @@ with DAG(
     tags=["ops", "maintenance"],
 ) as dag:
     for table in TABLES:
-        SparkSubmitOperator(
+        airflow.providers.apache.spark.operators.spark_submit.SparkSubmitOperator(
             task_id=f"maintain__{table.replace('.', '_')}",
             conn_id="spark_default",
             application="/opt/app/src/data_platform/cli.py",

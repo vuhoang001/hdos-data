@@ -7,6 +7,7 @@
 3. **[02-getting-started.md](02-getting-started.md)** — Lộ trình từ con số 0: cài đặt, bật stack, chạy job đầu tiên, hiểu mỗi bước.
 4. **[03-workflows.md](03-workflows.md)** — Quy trình hằng ngày: thêm dataset mới, sửa schema, query, backfill.
 5. **[04-troubleshooting.md](04-troubleshooting.md)** — Lỗi thường gặp + cách debug từng service.
+6. **[05-erp-pipeline-walkthrough.md](05-erp-pipeline-walkthrough.md)** — Case study chi tiết: pipeline `cust_az12` → `silver.dim_customer_erp` (10 file, giải nghĩa từng cái, template để clone pipeline mới).
 
 ## Đọc thêm (tiếng Anh)
 
@@ -19,7 +20,8 @@
 | Tình huống | Đọc |
 |---|---|
 | Mới vào dự án | 00 → 01 → 02 |
-| Phải làm 1 dataset mới | 03 (workflow 1) |
+| Học 1 pipeline thật end-to-end | **05** (case study chi tiết) |
+| Phải làm 1 dataset mới | 03 (workflow 1) hoặc 05 (template) |
 | DAG fail lúc đêm | 04 + `runbooks/<dag>.md` |
 | Quên vì sao chọn công nghệ X | `adr/` |
 | Muốn hiểu chỗ tổng quan | `architecture.md` (EN) hoặc 00 (VI) |

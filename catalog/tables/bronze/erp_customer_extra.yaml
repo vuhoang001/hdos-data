@@ -1,0 +1,18 @@
+name: bronze.erp_customer_extra
+description: Raw landing of the ERP customer extra export. Append-only.
+owner: data-platform
+sla:
+  freshness: 24h
+schema: 
+  - { name: cid,         type: string,    required: false }
+  - { name: bdate,  type: string,    required: false }
+  - { name: gen,   type: string,    required: false }
+  - { name: _ingest_ts,   type: timestamp,    required: true }
+partition_spec:
+  - { field: _ingest_ts, transform: day }
+
+table_properties:
+  write.format.default: parquet
+  write.parquet.compression-codec: zstd
+  format-version: "2"
+

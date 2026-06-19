@@ -1,17 +1,57 @@
+# Fully-qualified name: <layer>.<table>. Phải khớp với namespace trong Iceberg catalog.
 name: bronze.crm_customer
+
+# Mô tả ngắn (1 câu): nguồn dữ liệu + ý nghĩa nghiệp vụ + ghi chú cách load
+# (append-only / MERGE / overwrite ...). Đây là thứ người khác đọc đầu tiên.
 description: Raw landing of the CRM customer export. Append-only.
+
+# Team chịu trách nhiệm bảng này. Khi pipeline fail / SLA miss thì alert về đây.
+# Convention: bronze/silver -> data-platform, gold -> analytics-eng.
 owner: data-platform
+
+# SLA: cam kết với downstream về chất lượng bảng.
 sla:
+  # freshness = dữ liệu mới nhất không được cũ quá ngưỡng này.
+  # Được enforce bằng contract check (vd: freshness(_ingest_ts) < 24h).
+  # Vi phạm -> alert / fail pipeline.
   freshness: 24h
+
+# Khai báo cột. Mỗi item gồm:
+#   name     : tên cột (snake_case)
+#   type     : kiểu Iceberg (string / int / long / decimal(p,s) / date / timestamp / boolean ...)
+#   required : true = NOT NULL, false = nullable
+# Convention:
+#   - Bronze: hầu hết required=false (raw, chưa clean).
+#   - Silver/Gold: business key + cột bắt buộc đặt required=true.
+#   - Cột kỹ thuật dùng prefix `_` (vd _ingest_ts, _dwh_update_ts) và luôn required=true.
 schema:
-  - { name: cid,         type: string,    required: false }
+  - { name: cid,         type: string,    required: false }   # customer id từ CRM (chưa dedupe)
   - { name: first_name,  type: string,    required: false }
   - { name: last_name,   type: string,    required: false }
   - { name: gender,      type: string,    required: false }
   - { name: country,     type: string,    required: false }
-  - { name: _ingest_ts,  type: timestamp, required: true }
+  - { name: _ingest_ts,  type: timestamp, required: true  }   # thời điểm ingest, dùng cho partition + freshness check
+
+# Cách phân vùng file vật lý trên storage. transform hợp lệ với Iceberg:
+#   identity | year | month | day | hour | bucket(N) | truncate(N)
+# Quy tắc thường dùng:
+#   - Bronze (append-only theo lô)    -> day(_ingest_ts)
+#   - Gold fact theo ngày phát sinh   -> month(order_date) hoặc day(order_date)
+#   - Dim nhỏ                         -> để [] (không partition)
 partition_spec:
   - { field: _ingest_ts, transform: day }
+
+# (Optional) Sắp xếp dữ liệu trong từng partition để query nhanh hơn (data skipping).
+# Bronze raw thường không cần -> bỏ qua. Silver/Gold nên có theo cột lọc/join hay dùng.
+# sort_order:
+#   - { field: cid, direction: asc }
+
+# Cấu hình Iceberg table. Các key chuẩn:
+#   write.format.default              : định dạng file (parquet là mặc định team).
+#   write.parquet.compression-codec   : zstd (cân bằng tốc độ vs dung lượng).
+#   format-version                    : "2" cho row-level delete / upsert.
+#   write.merge.mode                  : copy-on-write | merge-on-read
+#     -> chỉ set khi bảng có MERGE/UPSERT (thường là silver dim, không cần cho bronze append-only).
 table_properties:
   write.format.default: parquet
   write.parquet.compression-codec: zstd

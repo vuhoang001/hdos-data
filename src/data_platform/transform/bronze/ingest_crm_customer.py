@@ -5,11 +5,8 @@ no business cleaning. All transformations belong in silver.
 """
 
 from __future__ import annotations
-
 from datetime import datetime, timezone
-
 from pyspark.sql import functions as F
-
 from data_platform.common.io import read_landing_csv
 from data_platform.common.logging import get_logger
 from data_platform.common.spark import build_spark

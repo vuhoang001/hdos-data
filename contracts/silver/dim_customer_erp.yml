@@ -1,0 +1,15 @@
+checks for silver.dim_customer_erp:
+  - row_count > 0:
+      name: dim_customer_erp has data
+  - duplicate_count(cid) = 0:
+      name: cid is unique
+  - missing_count(cid) = 0:
+      name: cid is never null
+  - invalid_count(gender) = 0:
+      name: gender is one of allowed values
+      valid values: [Female, Male, "<unknown>"]
+  # birth_date: optional, but if set must be in (1900-01-01, today)
+  - invalid_count(birth_date) = 0:
+      name: birth_date within valid range
+      valid min: 1900-01-01
+      valid max: today

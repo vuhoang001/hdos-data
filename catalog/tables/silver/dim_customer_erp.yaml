@@ -1,0 +1,22 @@
+name: silver.dim_customer_erp
+description: Cleaned and conformed customer dimension. Upserted via MERGE on cid.
+owner: data-platform
+sla:
+  freshness: 24h
+schema:
+  # cid: business key đã chuẩn hoá (đã bỏ dấu '-'). NOT NULL.
+  - { name: cid,             type: string,    required: true  }
+  # bdate: đã parse từ string raw -> date + validate (NULL nếu invalid).
+  - { name: bdate,           type: date,      required: false }
+  # gen: đã normalize về 3 giá trị {Female, Male, <unknown>}. Luôn được fill.
+  - { name: gen,             type: string,    required: true  }
+  # Audit: thời điểm row được upsert ở silver.
+  - { name: _dwh_update_ts,  type: timestamp, required: true  }
+partition_spec: []   # small dim, no partitioning
+sort_order:
+  - { field: cid, direction: asc }
+table_properties:
+  write.format.default: parquet
+  write.parquet.compression-codec: zstd
+  format-version: "2"
+  write.merge.mode: copy-on-write
